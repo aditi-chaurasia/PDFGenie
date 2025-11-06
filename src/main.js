@@ -531,7 +531,7 @@ Please provide a clear and concise answer based only on the information in the P
     
 
     try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-pro:generateContent?key=${this.geminiKey}`, {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${this.geminiKey}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -765,7 +765,7 @@ Focus on:
 
 Create 10-20 high-quality flashcards that cover the most important content from the PDF. Make sure questions are clear and answers are comprehensive but concise.`;
 
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1/models/gemini-1.5-pro:generateContent?key=${this.geminiKey}`, {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${this.geminiKey}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -780,10 +780,16 @@ Create 10-20 high-quality flashcards that cover the most important content from 
       });
 
       if (!response.ok) {
-        throw new Error(`API request failed: ${response.status}`);
+        const errorText = await response.text();
+        throw new Error(`API request failed: ${response.status} - ${errorText}`);
       }
 
       const data = await response.json();
+      
+      if (!data.candidates || !data.candidates[0] || !data.candidates[0].content || !data.candidates[0].content.parts || !data.candidates[0].content.parts[0]) {
+        throw new Error('Unexpected API response structure');
+      }
+      
       const flashcardResponse = data.candidates[0].content.parts[0].text;
       
       // Try to parse JSON from the response
@@ -827,7 +833,18 @@ Create 10-20 high-quality flashcards that cover the most important content from 
       
       this.toggleExportDropdown();
     } catch (error) {
-      alert('Error generating flashcards. Please try again.');
+      let errorMessage = 'Error generating flashcards. Please try again.';
+      if (error.message.includes('API request failed: 400')) {
+        errorMessage = 'Invalid API key or request format. Please check your Gemini API key.';
+      } else if (error.message.includes('API request failed: 403')) {
+        errorMessage = 'API key is invalid or has insufficient permissions.';
+      } else if (error.message.includes('API request failed: 429')) {
+        errorMessage = 'Rate limit exceeded. Please wait a moment and try again.';
+      } else if (error.message.includes('fetch')) {
+        errorMessage = 'Network error. Please check your internet connection.';
+      }
+      alert(errorMessage);
+      console.error('Flashcard generation error:', error);
     } finally {
       this.showLoading(false);
     }
